@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Наши фото — для Златы 📸</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6b9d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Наши фото">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a0a1f 0%, #2d0a2e 50%, #1a0a1f 100%);
+    color: #f5e6f0;
+    min-height: 100vh;
+    padding: 20px 15px 90px;
+    overflow-x: hidden;
+  }
+  .hearts-bg { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .heart-float { position: absolute; font-size: 20px; opacity: 0.12; animation: floatUp linear infinite; }
+  @keyframes floatUp {
+    0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.12; } 90% { opacity: 0.12; }
+    100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+  }
+  .container { position: relative; z-index: 1; max-width: 600px; margin: 0 auto; }
+  header { text-align: center; margin-bottom: 25px; }
+  h1 {
+    font-size: clamp(1.8rem, 6vw, 2.5rem);
+    background: linear-gradient(90deg, #ff6b9d, #ffc2d1, #ff6b9d);
+    background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 3s linear infinite;
+    margin-bottom: 8px;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+  .subtitle { color: #ffb3c6; font-size: 0.95rem; font-style: italic; }
+
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 20px; }
+  @media (min-width: 500px) { .gallery { grid-template-columns: repeat(4, 1fr); gap: 10px; } }
+
+  .photo-item {
+    position: relative; aspect-ratio: 1 / 1; border-radius: 12px;
+    overflow: hidden; cursor: pointer;
+    border: 2px solid rgba(255, 107, 157, 0.3);
+    background: rgba(0,0,0,0.3);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  }
+  .photo-item:hover {
+    transform: scale(1.05); border-color: #ff6b9d;
+    box-shadow: 0 0 20px rgba(255, 107, 157, 0.5); z-index: 2;
+  }
+  .photo-item:active { transform: scale(0.98); }
+  .photo-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-item .placeholder {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #ff8fab; font-size: 12px; text-align: center;
+    padding: 8px; line-height: 1.4; flex-direction: column;
+  }
+  .photo-item .placeholder span { font-size: 28px; margin-bottom: 4px; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.95);
+    z-index: 100; display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px; opacity: 0; transition: opacity 0.3s;
+  }
+  .modal.active { display: flex; opacity: 1; }
+  .modal-content {
+    position: relative; max-width: 95vw; max-height: 75vh;
+    display: flex; align-items: center; justify-content: center;
+    animation: zoomIn 0.3s ease;
+  }
+  @keyframes zoomIn {
+    from { transform: scale(0.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .modal-content img {
+    max-width: 95vw; max-height: 75vh; border-radius: 12px;
+    box-shadow: 0 0 50px rgba(255, 107, 157, 0.4); display: block;
+  }
+  .modal-caption {
+    margin-top: 20px; text-align: center; font-size: 1.05rem;
+    color: #ffc2d1; max-width: 90vw; line-height: 1.5;
+    font-style: italic; animation: fadeInUp 0.4s ease;
+  }
+  @keyframes fadeInUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .modal-close {
+    position: absolute; top: 15px; right: 15px;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255, 107, 157, 0.2);
+    border: 2px solid #ff6b9d; color: #fff;
+    font-size: 24px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, transform 0.2s; z-index: 10;
+  }
+  .modal-close:hover { background: #ff6b9d; transform: rotate(90deg); }
+  .modal-nav {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255, 107, 157, 0.2);
+    border: 2px solid #ff6b9d; color: #fff; font-size: 22px;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s; z-index: 10;
+  }
+  .modal-nav:hover { background: #ff6b9d; }
+  .modal-prev { left: 10px; }
+  .modal-next { right: 10px; }
+  .modal-counter {
+    position: absolute; top: 20px; left: 20px;
+    background: rgba(255, 107, 157, 0.2);
+    border: 1px solid #ff6b9d; padding: 6px 14px;
+    border-radius: 20px; font-size: 0.85rem; color: #ffc2d1;
+  }
+
+  .footer { text-align: center; margin-top: 30px; color: #ff8fab; font-size: 0.9rem; }
+  .footer .big-heart { font-size: 2rem; display: inline-block; animation: beat 1.2s ease-in-out infinite; }
+  @keyframes beat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+
+  .nav-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(26, 10, 31, 0.95);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255, 107, 157, 0.3);
+    display: flex; justify-content: space-around;
+    padding: 10px 0 15px; z-index: 50;
+  }
+  .nav-bar a {
+    color: #ff8fab; text-decoration: none; font-size: 0.75rem;
+    text-align: center; padding: 6px 8px; border-radius: 12px;
+    transition: background 0.2s, color 0.2s;
+    flex: 1; max-width: 110px;
+  }
+  .nav-bar a .nav-icon { display: block; font-size: 1.3rem; margin-bottom: 2px; }
+  .nav-bar a.active { background: rgba(255, 107, 157, 0.2); color: #ffc2d1; }
+  .nav-bar a:hover { background: rgba(255, 107, 157, 0.15); }
+</style>
+</head>
+<body>
+
+<div class="hearts-bg" id="heartsBg"></div>
+
+<div class="container">
+  <header>
+    <h1>Наши фото 📸</h1>
+    <p class="subtitle">Моменты, которые мы бережём</p>
+  </header>
+
+  <div class="gallery" id="gallery"></div>
+
+  <div class="footer">
+    <span class="big-heart">❤️</span>
+    <p style="margin-top:10px;">Сделано с любовью для Златы</p>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="modal-counter" id="modalCounter">1 / 14</div>
+  <button class="modal-close" onclick="closeModal()">✕</button>
+  <button class="modal-nav modal-prev" onclick="prevPhoto()">‹</button>
+  <button class="modal-nav modal-next" onclick="nextPhoto()">›</button>
+  <div class="modal-content">
+    <img id="modalImg" src="" alt="Фото">
+  </div>
+  <div class="modal-caption" id="modalCaption"></div>
+</div>
+
+<nav class="nav-bar">
+  <a href="index.html">
+    <span class="nav-icon">📅</span>
+    Даты
+  </a>
+  <a href="gallery.html">
+    <span class="nav-icon">📸</span>
+    Фото
+  </a>
+  <a href="reasons.html">
+    <span class="nav-icon">💌</span>
+    Причины
+  </a>
+  <a href="game.html">
+    <span class="nav-icon">⭐</span>
+    Игра
+  </a>
+  <a href="lock.html">
+    <span class="nav-icon">🔒</span>
+    Замок
+  </a>
+</nav>
+<script>
+const photos = [
+  { src: 'photo1.jpg',  caption: 'Первый день, когда я понял, что ты — моя любовь' },
+  { src: 'photo2.jpg',  caption: 'Твоя улыбка, от которой тает всё 🌸' },
+  { src: 'photo4.jpg',  caption: 'Тот самый день, когда было так тепло вместе ☀️' },
+  { src: 'photo5.jpg',  caption: 'Твои глаза, в которых я тону каждый раз 💖' },
+  { src: 'photo6.jpg',  caption: 'Наша маленькая прогулка, которая стала большой памятью 🍃' },
+  { src: 'photo7.jpg',  caption: 'Смешной момент, который мы вспоминаем до сих пор 😄' },
+  { src: 'photo8.jpg',  caption: 'Ты и я — лучшая команда 💑' },
+  { src: 'photo9.jpg',  caption: 'Тот вечер, когда время остановилось ✨' },
+  { src: 'photo10.jpg', caption: 'Твоя рука в моей — самое надёжное место 🤝' },
+  { src: 'photo11.jpg', caption: 'Момент, когда я понял: счастье — это ты 💗' },
+  { src: 'photo12.jpg', caption: 'Наши самые тёплые объятия 🫂' },
+  { src: 'photo13.jpg', caption: 'День, который хочется повторять снова и снова 🔁' },
+  { src: 'photo14.jpg', caption: 'Ты — моё самое красивое «навсегда» 💍' },
+  { src: 'photo15.jpg', caption: 'И это только начало нашей истории 💕' }
+];
+
+const gallery = document.getElementById('gallery');
+let currentIndex = 0;
+
+photos.forEach((p, i) => {
+  const item = document.createElement('div');
+  item.className = 'photo-item';
+  item.innerHTML = `
+    <img src="${p.src}" alt="Фото ${i + 1}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+    <div class="placeholder" style="display:none;">
+      <span>📷</span>
+      Положите<br><b>${p.src}</b>
+    </div>
+  `;
+  item.addEventListener('click', () => openModal(i));
+  gallery.appendChild(item);
+});
+
+const modal = document.getElementById('modal');
+const modalImg = document.getElementById('modalImg');
+const modalCaption = document.getElementById('modalCaption');
+const modalCounter = document.getElementById('modalCounter');
+
+function openModal(index) {
+  currentIndex = index;
+  updateModal();
+  modal.classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+function updateModal() {
+  const p = photos[currentIndex];
+  modalImg.src = p.src;
+  modalImg.alt = p.caption || 'Фото';
+  modalCaption.textContent = p.caption || '';
+  modalCounter.textContent = `${currentIndex + 1} / ${photos.length}`;
+}
+function closeModal() {
+  modal.classList.remove('active');
+  document.body.style.overflow = '';
+}
+function nextPhoto() { currentIndex = (currentIndex + 1) % photos.length; updateModal(); }
+function prevPhoto() { currentIndex = (currentIndex - 1 + photos.length) % photos.length; updateModal(); }
+
+modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+document.addEventListener('keydown', (e) => {
+  if (!modal.classList.contains('active')) return;
+  if (e.key === 'Escape') closeModal();
+  if (e.key === 'ArrowRight') nextPhoto();
+  if (e.key === 'ArrowLeft') prevPhoto();
+});
+
+let touchStartX = 0;
+modal.addEventListener('touchstart', (e) => { touchStartX = e.changedTouches[0].screenX; }, { passive: true });
+modal.addEventListener('touchend', (e) => {
+  const diff = e.changedTouches[0].screenX - touchStartX;
+  if (Math.abs(diff) > 50) { if (diff < 0) nextPhoto(); else prevPhoto(); }
+}, { passive: true });
+
+const heartsBg = document.getElementById('heartsBg');
+const hearts = ['❤️', '💕', '💖', '💗', '💝', '💓'];
+for (let i = 0; i < 15; i++) {
+  const h = document.createElement('div');
+  h.className = 'heart-float';
+  h.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+  h.style.left = Math.random() * 100 + '%';
+  h.style.fontSize = (15 + Math.random() * 25) + 'px';
+  h.style.animationDuration = (10 + Math.random() * 12) + 's';
+  h.style.animationDelay = (Math.random() * 15) + 's';
+  heartsBg.appendChild(h);
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

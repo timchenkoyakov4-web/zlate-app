@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Прыгай к звёздам — для Златы ⭐</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6b9d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Прыгай к звёздам">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a0a1f 0%, #2d0a2e 50%, #1a0a1f 100%);
+    color: #f5e6f0;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+  }
+  canvas { display: block; width: 100vw; height: 100vh; }
+
+  #hud {
+    position: fixed;
+    top: 12px; left: 0; right: 0;
+    display: flex; justify-content: space-around;
+    font-size: 15px; font-weight: bold;
+    z-index: 10; padding: 0 8px; pointer-events: none;
+    flex-wrap: wrap; gap: 4px;
+  }
+  #hud div {
+    background: rgba(0,0,0,0.55);
+    padding: 6px 14px; border-radius: 20px;
+    border: 1px solid rgba(255,107,157,0.3);
+  }
+  #score { color: #ffd93d; }
+  #height { color: #4ecca3; }
+  #stars { color: #ff6b9d; }
+  #boostHud { color: #ffaa00; }
+
+  #startScreen, #gameOver {
+    position: fixed; inset: 0;
+    background: rgba(10, 5, 15, 0.92);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 30; text-align: center; padding: 30px;
+  }
+  #gameOver { display: none; }
+  #startScreen h1, #gameOver h1 {
+    font-size: clamp(1.6rem, 6vw, 2.4rem);
+    background: linear-gradient(90deg, #ff6b9d, #ffd93d, #ff6b9d);
+    background-size: 200% auto;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 3s linear infinite;
+    margin-bottom: 15px;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+  #startScreen p, #gameOver p {
+    color: #ffb3c6; font-size: 0.95rem;
+    line-height: 1.7; margin-bottom: 25px;
+    max-width: 420px;
+  }
+  .btn {
+    padding: 15px 45px; font-size: 1.2rem; font-weight: bold;
+    background: linear-gradient(135deg, #ff6b9d, #ff4d8d);
+    color: #fff; border: none; border-radius: 50px;
+    cursor: pointer; box-shadow: 0 8px 30px rgba(255,107,157,0.5);
+    transition: transform 0.2s; margin: 5px;
+  }
+  .btn:active { transform: scale(0.95); }
+
+  .game-over-stats {
+    background: rgba(255,107,157,0.1);
+    border: 1px solid rgba(255,107,157,0.3);
+    border-radius: 16px; padding: 18px 30px;
+    margin-bottom: 20px;
+  }
+  .game-over-stats div { font-size: 1.1rem; margin: 6px 0; color: #ffc2d1; }
+  .game-over-stats b { color: #ffd93d; }
+
+  .nav-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(26, 10, 31, 0.95);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255, 107, 157, 0.3);
+    display: flex; justify-content: space-around;
+    padding: 10px 0 15px; z-index: 50;
+  }
+  .nav-bar a {
+    color: #ff8fab; text-decoration: none; font-size: 0.7rem;
+    text-align: center; padding: 6px 6px; border-radius: 12px;
+    transition: background 0.2s, color 0.2s;
+    flex: 1; max-width: 90px;
+  }
+  .nav-bar a .nav-icon { display: block; font-size: 1.25rem; margin-bottom: 2px; }
+  .nav-bar a.active { background: rgba(255, 107, 157, 0.2); color: #ffc2d1; }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div>⭐ <span id="stars">0</span></div>
+  <div>🏆 <span id="score">0</span></div>
+  <div>📏 <span id="height">0</span></div>
+  <div id="boostHud" style="display:none;">🚀 <span id="boost">0</span></div>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="startScreen">
+  <h1>Прыгай к звёздам ⭐</h1>
+  <p>
+    Помоги мне добраться до звёзд!<br>
+    <b>Зажми палец</b> и води влево-вправо.<br>
+    Прыжок — <b>автоматический</b> при касании платформы.<br>
+    <b>Двойной прыжок</b> — тапни в воздухе (1 раз).<br><br>
+    Подбирай бусты:<br>
+    🧢 <b>Кепка с вентилятором</b> — 2 сек полёта<br>
+    🚀 <b>Реактивный ранец</b> — 7 сек полёта<br><br>
+    Собирай звёзды ⭐ и сердечки 💖!
+  </p>
+  <button class="btn" onclick="startGame()">Играть</button>
+</div>
+
+<div id="gameOver">
+  <h1>💫 Высоко!</h1>
+  <div class="game-over-stats">
+    <div>Высота: <b><span id="finalHeight">0</span></b></div>
+    <div>Звёзд собрано: <b><span id="finalStars">0</span></b></div>
+    <div>Счёт: <b><span id="finalScore">0</span></b></div>
+  </div>
+  <button class="btn" onclick="startGame()">Ещё раз</button>
+</div>
+
+<nav class="nav-bar">
+  <a href="index.html">
+    <span class="nav-icon">📅</span>
+    Даты
+  </a>
+  <a href="gallery.html">
+    <span class="nav-icon">📸</span>
+    Фото
+  </a>
+  <a href="reasons.html">
+    <span class="nav-icon">💌</span>
+    Причины
+  </a>
+  <a href="game.html">
+    <span class="nav-icon">⭐</span>
+    Игра
+  </a>
+  <a href="lock.html">
+    <span class="nav-icon">🔒</span>
+    Замок
+  </a>
+</nav>
+<script>
+const FACE_IMAGE = 'face.png';
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+const faceImg = new Image();
+let faceLoaded = false;
+faceImg.onload = () => { faceLoaded = true; };
+faceImg.onerror = () => { faceLoaded = false; };
+faceImg.src = FACE_IMAGE;
+
+// ============================================================
+// СОСТОЯНИЕ
+// ============================================================
+let gameRunning = false;
+let player, platforms, stars, hearts, particles, boosts;
+let cameraY, score, starCount, maxHeight;
+let keys = { left: false, right: false };
+let lastTime = 0;
+let startY;
+
+let pointerActive = false;
+let playerTargetX = null;
+
+let jumpsUsed = 0;
+const MAX_JUMPS = 2;
+
+let boostTimer = 0;
+let boostType = null;
+let jetpackParticles = [];
+
+const GRAVITY = 0.55;
+const JUMP_FORCE = -14;
+const MOVE_SPEED = 8;
+const HEAD_SIZE = 58;
+const BODY_W = 18;
+const BODY_H = 26;
+const PLATFORM_WIDTH = 90;
+const PLATFORM_HEIGHT = 14;
+const PLATFORM_GAP_MIN = 65;
+const PLATFORM_GAP_MAX = 115;
+
+const CAP_FLY_TIME = 2;
+const JETPACK_FLY_TIME = 7;
+
+function init() {
+  player = {
+    x: canvas.width / 2 - HEAD_SIZE / 2,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    w: HEAD_SIZE,
+    h: HEAD_SIZE + BODY_H
+  };
+  startY = player.y;
+  platforms = [];
+  stars = [];
+  hearts = [];
+  boosts = [];
+  particles = [];
+  jetpackParticles = [];
+  cameraY = 0;
+  score = 0;
+  starCount = 0;
+  maxHeight = 0;
+  pointerActive = false;
+  playerTargetX = null;
+  jumpsUsed = 0;
+  boostTimer = 0;
+  boostType = null;
+
+  platforms.push({
+    x: canvas.width / 2 - PLATFORM_WIDTH / 2,
+    y: player.y + player.h + 10,
+    w: PLATFORM_WIDTH,
+    h: PLATFORM_HEIGHT
+  });
+
+  generatePlatformsAbove(canvas.height);
+
+  player.vy = JUMP_FORCE;
+  jumpsUsed = 1;
+
+  updateHUD();
+}
+
+function generatePlatformsAbove(upToY) {
+  let highestY = platforms.length > 0
+    ? Math.min(...platforms.map(p => p.y))
+    : 0;
+
+  while (highestY > upToY) {
+    highestY -= PLATFORM_GAP_MIN + Math.random() * (PLATFORM_GAP_MAX - PLATFORM_GAP_MIN);
+    const x = Math.random() * (canvas.width - PLATFORM_WIDTH);
+    platforms.push({
+      x: x,
+      y: highestY,
+      w: PLATFORM_WIDTH,
+      h: PLATFORM_HEIGHT
+    });
+
+    if (Math.random() < 0.3) {
+      stars.push({
+        x: x + PLATFORM_WIDTH / 2,
+        y: highestY - 40,
+        r: 14,
+        collected: false,
+        anim: Math.random() * Math.PI * 2
+      });
+    }
+    if (Math.random() < 0.1) {
+      hearts.push({
+        x: x + PLATFORM_WIDTH / 2,
+        y: highestY - 40,
+        r: 14,
+        collected: false,
+        anim: Math.random() * Math.PI * 2
+      });
+    }
+    if (Math.random() < 0.08) {
+      const type = Math.random() < 0.5 ? 'cap' : 'jetpack';
+      boosts.push({
+        x: x + PLATFORM_WIDTH / 2,
+        y: highestY - 40,
+        r: 18,
+        type: type,
+        collected: false,
+        anim: Math.random() * Math.PI * 2
+      });
+    }
+  }
+}
+
+function updateHUD() {
+  document.getElementById('score').textContent = score;
+  document.getElementById('stars').textContent = starCount;
+  document.getElementById('height').textContent = Math.max(0, Math.floor(maxHeight / 10));
+
+  const boostHud = document.getElementById('boostHud');
+  if (boostTimer > 0) {
+    boostHud.style.display = 'block';
+    document.getElementById('boost').textContent = boostTimer.toFixed(1) + 'с';
+    boostHud.style.borderColor = boostType === 'jetpack' ? '#ffaa00' : '#4ecca3';
+  } else {
+    boostHud.style.display = 'none';
+  }
+}
+
+// ============================================================
+// УПРАВЛЕНИЕ
+// ============================================================
+canvas.addEventListener('pointerdown', (e) => {
+  if (!gameRunning) return;
+  pointerActive = true;
+  playerTargetX = e.clientX - player.w / 2;
+
+  if (boostTimer <= 0 && jumpsUsed < MAX_JUMPS && player.vy > -8) {
+    player.vy = JUMP_FORCE;
+    jumpsUsed++;
+  }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!gameRunning || !pointerActive) return;
+  playerTargetX = e.clientX - player.w / 2;
+});
+canvas.addEventListener('pointerup', () => {
+  pointerActive = false;
+  playerTargetX = null;
+});
+canvas.addEventListener('pointercancel', () => {
+  pointerActive = false;
+  playerTargetX = null;
+});
+
+document.addEventListener('keydown', (e) => {
+  if (!gameRunning) return;
+  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = true;
+  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = true;
+  if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') && boostTimer <= 0 && jumpsUsed < MAX_JUMPS && player.vy > -8) {
+    player.vy = JUMP_FORCE;
+    jumpsUsed++;
+  }
+});
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft' || e.key === 'a') keys.left = false;
+  if (e.key === 'ArrowRight' || e.key === 'd') keys.right = false;
+});
+
+// ============================================================
+// ОБНОВЛЕНИЕ
+// ============================================================
+function update(dt) {
+  if (!gameRunning) return;
+
+  const dtFactor = dt / 16.67;
+  const dtSec = dt / 1000;
+
+  // Горизонтальное движение
+  if (playerTargetX !== null) {
+    const diff = playerTargetX - player.x;
+    if (Math.abs(diff) > 2) {
+      player.x += Math.sign(diff) * Math.min(Math.abs(diff), MOVE_SPEED * 2.5 * dtFactor);
+    }
+  } else if (keys.left) {
+    player.x -= MOVE_SPEED * dtFactor;
+  } else if (keys.right) {
+    player.x += MOVE_SPEED * dtFactor;
+  }
+
+  if (player.x + player.w < 0) player.x = canvas.width;
+  if (player.x > canvas.width) player.x = -player.w;
+
+  // Буст — полёт
+  if (boostTimer > 0) {
+    boostTimer -= dtSec;
+    player.vy = -8;
+    if (boostType === 'jetpack' && Math.random() < 0.7) {
+      jetpackParticles.push({
+        x: player.x + player.w / 2 + (Math.random() - 0.5) * 10,
+        y: player.y + player.h,
+        vx: (Math.random() - 0.5) * 2,
+        vy: 3 + Math.random() * 3,
+        life: 0.6,
+        size: 3 + Math.random() * 4
+      });
+    }
+    if (boostTimer <= 0) { boostTimer = 0; boostType = null; }
+  } else {
+    player.vy += GRAVITY * dtFactor;
+  }
+
+  player.y += player.vy * dtFactor;
+
+  // Столкновение с платформами
+  if (player.vy > 0 && boostTimer <= 0) {
+    for (const p of platforms) {
+      if (
+        player.x + player.w > p.x + 5 &&
+        player.x < p.x + p.w - 5 &&
+        player.y + player.h >= p.y &&
+        player.y + player.h <= p.y + p.h + player.vy * dtFactor + 2
+      ) {
+        player.y = p.y - player.h;
+        player.vy = JUMP_FORCE;
+        jumpsUsed = 1;
+        break;
+      }
+    }
+  }
+
+  // === КАМЕРА: следует ТОЛЬКО вверх ===
+  // Экранная позиция = player.y - cameraY
+  // Если человечек поднялся выше 40% экрана — камера поднимается за ним
+  const screenY = player.y - cameraY;
+  const followLine = canvas.height * 0.4;  // линия, выше которой камера следует
+
+  if (screenY < followLine) {
+    // Человечек поднялся выше линии — камера поднимается
+    cameraY = player.y - followLine;
+  }
+  // Если падает — камера НЕ движется вниз (экран стоит)
+
+  // Высота
+  const currentHeight = startY - player.y;
+  if (currentHeight > maxHeight) {
+    maxHeight = currentHeight;
+    score = Math.floor(maxHeight / 10);
+  }
+
+  generatePlatformsAbove(cameraY - 100);
+  platforms = platforms.filter(p => p.y - cameraY < canvas.height + 200);
+
+  // Сбор
+  const spY = player.y - cameraY;
+  for (const s of stars) {
+    if (s.collected) continue;
+    const sy = s.y - cameraY;
+    if (Math.hypot(player.x + player.w/2 - s.x, spY + player.h/2 - sy) < s.r + player.w/2) {
+      s.collected = true;
+      starCount++;
+      score += 50;
+      createBurst(s.x, sy, '#ffd93d');
+      updateHUD();
+    }
+  }
+  for (const h of hearts) {
+    if (h.collected) continue;
+    const hy = h.y - cameraY;
+    if (Math.hypot(player.x + player.w/2 - h.x, spY + player.h/2 - hy) < h.r + player.w/2) {
+      h.collected = true;
+      score += 100;
+      createBurst(h.x, hy, '#ff6b9d');
+      updateHUD();
+    }
+  }
+  for (const b of boosts) {
+    if (b.collected) continue;
+    const by = b.y - cameraY;
+    if (Math.hypot(player.x + player.w/2 - b.x, spY + player.h/2 - by) < b.r + player.w/2) {
+      b.collected = true;
+      boostType = b.type;
+      boostTimer = b.type === 'cap' ? CAP_FLY_TIME : JETPACK_FLY_TIME;
+      createBurst(b.x, by, b.type === 'cap' ? '#4ecca3' : '#ffaa00');
+      updateHUD();
+    }
+  }
+
+  for (const s of stars) s.anim += dtFactor * 0.1;
+  for (const h of hearts) h.anim += dtFactor * 0.1;
+  for (const b of boosts) b.anim += dtFactor * 0.1;
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dtFactor;
+    p.y += p.vy * dtFactor;
+    p.vy += 0.3 * dtFactor;
+    p.life -= dtFactor * 0.02;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+  for (let i = jetpackParticles.length - 1; i >= 0; i--) {
+    const p = jetpackParticles[i];
+    p.x += p.vx * dtFactor;
+    p.y += p.vy * dtFactor;
+    p.life -= dtSec;
+    if (p.life <= 0) jetpackParticles.splice(i, 1);
+  }
+
+  // === СМЕРТЬ: касание НИЗА экрана ===
+  const deathY = player.y - cameraY;
+  if (deathY > canvas.height) {
+    endGame();
+    return;
+  }
+
+  updateHUD();
+}
+
+function createBurst(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 2 + Math.random() * 5;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * s,
+      vy: Math.sin(a) * s,
+      life: 1,
+      color
+    });
+  }
+}
+
+// ============================================================
+// РИСОВАНИЕ
+// ============================================================
+function drawStarsBg() {
+  const t = Date.now() * 0.0001;
+  for (let i = 0; i < 80; i++) {
+    const x = ((i * 137.5 + Math.sin(i + t) * 20) % canvas.width + canvas.width) % canvas.width;
+    const y = ((i * 93.7 - cameraY * 0.1) % canvas.height + canvas.height) % canvas.height;
+    const size = (i % 3) * 0.7 + 0.5;
+    ctx.fillStyle = `rgba(255,255,255,${0.3 + (i % 5) * 0.1})`;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawStar(x, y, r, anim) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(anim);
+  ctx.fillStyle = '#ffd93d';
+  ctx.shadowColor = '#ffd93d';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const angle = (i * 4 * Math.PI) / 5 - Math.PI / 2;
+    const px = Math.cos(angle) * r;
+    const py = Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawHeart(x, y, r, anim) {
+  ctx.save();
+  ctx.translate(x, y);
+  const scale = 1 + Math.sin(anim) * 0.1;
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#ff6b9d';
+  ctx.shadowColor = '#ff6b9d';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.moveTo(0, r * 0.3);
+  ctx.bezierCurveTo(0, 0, -r, 0, -r, r * 0.3);
+  ctx.bezierCurveTo(-r, r * 0.7, 0, r * 1.1, 0, r * 1.3);
+  ctx.bezierCurveTo(0, r * 1.1, r, r * 0.7, r, r * 0.3);
+  ctx.bezierCurveTo(r, 0, 0, 0, 0, r * 0.3);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawBoost(x, y, r, anim, type) {
+  ctx.save();
+  ctx.translate(x, y);
+  const scale = 1 + Math.sin(anim) * 0.1;
+  ctx.scale(scale, scale);
+
+  if (type === 'cap') {
+    ctx.fillStyle = '#27ae60';
+    ctx.shadowColor = '#4ecca3';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.arc(0, -2, r * 0.7, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(-r * 0.2, -2, r * 1.0, r * 0.25);
+    const fanRot = Date.now() * 0.03;
+    ctx.save();
+    ctx.translate(0, -r * 0.8);
+    ctx.rotate(fanRot);
+    ctx.fillStyle = '#e74c3c';
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / 3);
+      ctx.beginPath();
+      ctx.ellipse(r * 0.4, 0, r * 0.3, r * 0.1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#c0392b';
+    ctx.shadowColor = '#ffaa00';
+    ctx.shadowBlur = 20;
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.5, -r * 0.7, r * 1.0, r * 1.4, 4);
+    ctx.fill();
+    ctx.fillStyle = '#7f8c8d';
+    ctx.fillRect(-r * 0.5, r * 0.5, r * 0.3, r * 0.3);
+    ctx.fillRect(r * 0.2, r * 0.5, r * 0.3, r * 0.3);
+    const flameH = r * 0.5 + Math.random() * r * 0.3;
+    ctx.fillStyle = '#ffaa00';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.35, r * 0.7);
+    ctx.lineTo(-r * 0.35 - 3, r * 0.7 + flameH);
+    ctx.lineTo(-r * 0.2, r * 0.7);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.35, r * 0.7);
+    ctx.lineTo(r * 0.35 + 3, r * 0.7 + flameH);
+    ctx.lineTo(r * 0.2, r * 0.7);
+    ctx.fill();
+    ctx.fillStyle = '#f1c40f';
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.4);
+    ctx.lineTo(-r * 0.2, 0);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-r * 0.1, r * 0.3);
+    ctx.lineTo(r * 0.2, -r * 0.1);
+    ctx.lineTo(0, -r * 0.1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawPlayer() {
+  const cx = player.x + player.w / 2;
+  const cy = player.y - cameraY + player.h / 2;  // экранная позиция
+
+  const headR = HEAD_SIZE / 2;
+  const headY = cy - headR - 10;
+  const bodyTop = headY + headR - 4;
+  const bodyBottom = bodyTop + BODY_H;
+
+  const t = Date.now() * 0.008;
+  const legSwing = Math.sin(t * 1.5) * 0.5;
+  const armSwing = Math.sin(t * 1.5 + Math.PI) * 0.5;
+
+  // Ножки
+  ctx.strokeStyle = '#f39c12';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, bodyBottom);
+  ctx.lineTo(cx - 4 + legSwing * 9, bodyBottom + 14);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + 4, bodyBottom);
+  ctx.lineTo(cx + 4 - legSwing * 9, bodyBottom + 14);
+  ctx.stroke();
+
+  // Тело (жёлтое, тонкое)
+  ctx.fillStyle = '#f1c40f';
+  ctx.beginPath();
+  ctx.roundRect(cx - BODY_W/2, bodyTop, BODY_W, BODY_H, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#f39c12';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Ручки
+  ctx.strokeStyle = '#f39c12';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - BODY_W/2 + 2, bodyTop + 6);
+  ctx.lineTo(cx - BODY_W/2 - 6 + armSwing * 8, bodyTop + 18);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx + BODY_W/2 - 2, bodyTop + 6);
+  ctx.lineTo(cx + BODY_W/2 + 6 - armSwing * 8, bodyTop + 18);
+  ctx.stroke();
+
+  // Реактивный ранец
+  if (boostType === 'jetpack' && boostTimer > 0) {
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.roundRect(cx - BODY_W/2 - 12, bodyTop + 2, 10, BODY_H - 4, 3);
+    ctx.fill();
+    ctx.fillStyle = '#7f8c8d';
+    ctx.fillRect(cx - BODY_W/2 - 12, bodyBottom - 6, 10, 4);
+  } else {
+    ctx.fillStyle = '#c0392b';
+    ctx.beginPath();
+    ctx.roundRect(cx - BODY_W/2 - 10, bodyTop + 2, 8, BODY_H - 4, 3);
+    ctx.fill();
+  }
+
+  // Голова
+  ctx.shadowColor = '#ff6b9d';
+  ctx.shadowBlur = 15;
+
+  if (faceLoaded) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, headY, headR, 0, Math.PI * 2);
+    ctx.clip();
+    const aspect = faceImg.width / faceImg.height;
+    let dw = headR * 2, dh = headR * 2, dx = cx - headR, dy = headY - headR;
+    if (aspect > 1) { dw = headR * 2 * aspect; dx = cx - dw / 2; }
+    else { dh = headR * 2 / aspect; dy = headY - dh / 2; }
+    ctx.drawImage(faceImg, dx, dy, dw, dh);
+    ctx.restore();
+
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#ff6b9d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, headY, headR, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#f1c40f';
+    ctx.beginPath();
+    ctx.arc(cx, headY, headR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#f39c12';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#2d0a2e';
+    ctx.beginPath();
+    ctx.arc(cx - headR * 0.3, headY - headR * 0.1, headR * 0.12, 0, Math.PI * 2);
+    ctx.arc(cx + headR * 0.3, headY - headR * 0.1, headR * 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2d0a2e';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, headY + headR * 0.15, headR * 0.3, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+
+  // Кепка (активная)
+  if (boostType === 'cap' && boostTimer > 0) {
+    ctx.fillStyle = '#27ae60';
+    ctx.beginPath();
+    ctx.arc(cx, headY - headR * 0.4, headR * 0.95, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#1e8449';
+    ctx.beginPath();
+    ctx.roundRect(cx - headR * 0.3, headY - headR * 0.5, headR * 1.1, 6, 3);
+    ctx.fill();
+    const fanRot = Date.now() * 0.03;
+    ctx.save();
+    ctx.translate(cx, headY - headR * 1.1);
+    ctx.rotate(fanRot);
+    ctx.fillStyle = '#e74c3c';
+    for (let i = 0; i < 3; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / 3);
+      ctx.beginPath();
+      ctx.ellipse(headR * 0.4, 0, headR * 0.35, headR * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#f1c40f';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Частицы сопла
+  for (const p of jetpackParticles) {
+    ctx.globalAlpha = Math.max(0, p.life / 0.6);
+    ctx.fillStyle = '#ffaa00';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y - cameraY, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function draw() {
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  grad.addColorStop(0, '#0a0512');
+  grad.addColorStop(0.5, '#1a0a1f');
+  grad.addColorStop(1, '#2d0a2e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  drawStarsBg();
+
+  if (!player) return;
+
+  for (const p of platforms) {
+    const sy = p.y - cameraY;
+    if (sy < -30 || sy > canvas.height + 30) continue;
+    const grd = ctx.createLinearGradient(p.x, sy, p.x, sy + p.h);
+    grd.addColorStop(0, '#ff8fab');
+    grd.addColorStop(1, '#c9184a');
+    ctx.fillStyle = grd;
+    ctx.shadowColor = '#ff6b9d';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(p.x, sy, p.w, p.h, 7);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  for (const s of stars) {
+    if (s.collected) continue;
+    const sy = s.y - cameraY;
+    if (sy < -30 || sy > canvas.height + 30) continue;
+    drawStar(s.x, sy, s.r, s.anim);
+  }
+
+  for (const h of hearts) {
+    if (h.collected) continue;
+    const hy = h.y - cameraY;
+    if (hy < -30 || hy > canvas.height + 30) continue;
+    drawHeart(h.x, hy, h.r, h.anim);
+  }
+
+  for (const b of boosts) {
+    if (b.collected) continue;
+    const by = b.y - cameraY;
+    if (by < -30 || by > canvas.height + 30) continue;
+    drawBoost(b.x, by, b.r, b.anim, b.type);
+  }
+
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (gameRunning) drawPlayer();
+}
+
+function loop(now) {
+  const dt = Math.min(now - lastTime, 50);
+  lastTime = now;
+  if (gameRunning) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function startGame() {
+  init();
+  gameRunning = true;
+  lastTime = performance.now();
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameOver').style.display = 'none';
+  updateHUD();
+}
+
+function endGame() {
+  gameRunning = false;
+  document.getElementById('finalHeight').textContent = Math.floor(maxHeight / 10);
+  document.getElementById('finalStars').textContent = starCount;
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('gameOver').style.display = 'flex';
+}
+
+init();
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>

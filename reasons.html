@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Причины — для Златы 💌</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ff6b9d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Причины">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: linear-gradient(135deg, #1a0a1f 0%, #2d0a2e 50%, #1a0a1f 100%);
+    color: #f5e6f0;
+    min-height: 100vh;
+    padding: 20px 15px 90px;
+    overflow-x: hidden;
+  }
+  .hearts-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .heart-float {
+    position: absolute;
+    font-size: 20px;
+    opacity: 0.12;
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+    10% { opacity: 0.12; }
+    90% { opacity: 0.12; }
+    100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+  }
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  header {
+    text-align: center;
+    margin-bottom: 25px;
+  }
+  h1 {
+    font-size: clamp(1.8rem, 6vw, 2.5rem);
+    background: linear-gradient(90deg, #ff6b9d, #ffc2d1, #ff6b9d);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 3s linear infinite;
+    margin-bottom: 8px;
+  }
+  @keyframes shimmer { to { background-position: 200% center; } }
+  .subtitle {
+    color: #ffb3c6;
+    font-size: 0.95rem;
+    font-style: italic;
+  }
+
+  /* Стартовый экран */
+  .start-screen {
+    text-align: center;
+    padding: 40px 20px;
+    min-height: 60vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.5s;
+  }
+  .start-screen.hidden { display: none; }
+
+  .big-question {
+    font-size: clamp(1.6rem, 6vw, 2.2rem);
+    color: #ffc2d1;
+    margin-bottom: 30px;
+    line-height: 1.4;
+    font-style: italic;
+  }
+  .big-question .emoji { font-size: 3rem; display: block; margin-bottom: 15px; }
+
+  .sure-btn {
+    padding: 18px 50px;
+    font-size: 1.3rem;
+    font-weight: bold;
+    background: linear-gradient(135deg, #ff6b9d, #ff4d8d);
+    color: #fff;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 8px 30px rgba(255, 107, 157, 0.5);
+    transition: transform 0.2s, box-shadow 0.2s;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  .sure-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 12px 40px rgba(255, 107, 157, 0.7);
+  }
+  .sure-btn:active { transform: scale(0.97); }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 8px 30px rgba(255, 107, 157, 0.5); }
+    50% { box-shadow: 0 8px 50px rgba(255, 107, 157, 0.9); }
+  }
+
+  /* ===== ЗАТЕМНЕНИЕ ФОНА + КАРТА ===== */
+  .reasons-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 5, 15, 0.85);
+    backdrop-filter: blur(3px);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 25px;
+  }
+  .reasons-overlay.active { display: flex; }
+
+  /* Прогресс сверху */
+  .slide-progress {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    right: 20px;
+    height: 6px;
+    background: rgba(255, 107, 157, 0.2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .slide-progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #ff6b9d, #ffd93d);
+    border-radius: 10px;
+    transition: width 0.5s ease;
+  }
+
+  /* Счётчик */
+  .slide-counter {
+    position: absolute;
+    top: 40px;
+    right: 25px;
+    background: rgba(255, 107, 157, 0.2);
+    border: 1px solid #ff6b9d;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    color: #ffc2d1;
+    z-index: 2;
+  }
+
+  /* ===== КАРТА ===== */
+  .card-wrap {
+    perspective: 1200px;
+    width: 280px;
+    height: 400px;
+    max-width: 80vw;
+    max-height: 65vh;
+  }
+  .reason-card {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.6s;
+    opacity: 0;
+    transform: rotateY(90deg) scale(0.8);
+  }
+  .reason-card.visible {
+    opacity: 1;
+    transform: rotateY(0deg) scale(1);
+  }
+  .reason-card.exit {
+    opacity: 0;
+    transform: rotateY(-90deg) scale(0.8);
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px 22px;
+    text-align: center;
+    backface-visibility: hidden;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(255, 107, 157, 0.3);
+    border: 3px solid #ff6b9d;
+  }
+
+  /* Лицо карты — с причиной */
+  .card-front {
+    background: linear-gradient(160deg, #2d0a2e 0%, #4a1245 50%, #2d0a2e 100%);
+  }
+
+  /* Уголки карты (как у игральных) */
+  .card-corner {
+    position: absolute;
+    font-size: 1.1rem;
+    color: #ff6b9d;
+    font-weight: bold;
+    line-height: 1;
+  }
+  .card-corner.top-left { top: 12px; left: 14px; }
+  .card-corner.bottom-right { bottom: 12px; right: 14px; transform: rotate(180deg); }
+  .card-corner .corner-num { display: block; font-size: 1.1rem; }
+  .card-corner .corner-suit { display: block; font-size: 0.9rem; }
+
+  /* Номер причины в центре сверху */
+  .card-number-badge {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #ff6b9d, #ff4d8d);
+    color: #fff;
+    font-weight: bold;
+    font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    box-shadow: 0 0 30px rgba(255, 107, 157, 0.7);
+  }
+
+  .card-text {
+    font-size: clamp(1.1rem, 4.5vw, 1.4rem);
+    line-height: 1.5;
+    color: #f5e6f0;
+    font-style: italic;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+  }
+
+  .card-hearts {
+    margin-top: 20px;
+    font-size: 1.2rem;
+    letter-spacing: 6px;
+    opacity: 0.7;
+  }
+
+  /* Финальные слова */
+  .final-words {
+    position: absolute;
+    max-width: 600px;
+    text-align: center;
+    opacity: 0;
+    transform: scale(0.9);
+    transition: opacity 1s ease, transform 1s ease;
+    padding: 20px;
+  }
+  .final-words.visible {
+    opacity: 1;
+    transform: scale(1);
+  }
+  .final-words p {
+    font-size: clamp(1.1rem, 4vw, 1.4rem);
+    line-height: 1.8;
+    color: #ffc2d1;
+    font-style: italic;
+    margin-bottom: 16px;
+  }
+  .final-words .big-love {
+    font-size: clamp(1.6rem, 6vw, 2.2rem);
+    color: #ffd93d;
+    font-weight: bold;
+    margin-top: 22px;
+    animation: beat 1.2s ease-in-out infinite;
+  }
+  @keyframes beat {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.15); }
+  }
+
+  .footer {
+    text-align: center;
+    margin-top: 30px;
+    color: #ff8fab;
+    font-size: 0.9rem;
+  }
+  .footer .big-heart {
+    font-size: 2rem;
+    display: inline-block;
+    animation: beat 1.2s ease-in-out infinite;
+  }
+
+  /* Навигация — 3 кнопки */
+  .nav-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(26, 10, 31, 0.95);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255, 107, 157, 0.3);
+    display: flex;
+    justify-content: space-around;
+    padding: 10px 0 15px;
+    z-index: 50;
+  }
+  .nav-bar a {
+    color: #ff8fab;
+    text-decoration: none;
+    font-size: 0.75rem;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 12px;
+    transition: background 0.2s, color 0.2s;
+    flex: 1;
+    max-width: 110px;
+  }
+  .nav-bar a .nav-icon {
+    display: block;
+    font-size: 1.3rem;
+    margin-bottom: 2px;
+  }
+  .nav-bar a.active {
+    background: rgba(255, 107, 157, 0.2);
+    color: #ffc2d1;
+  }
+  .nav-bar a:hover {
+    background: rgba(255, 107, 157, 0.15);
+  }
+</style>
+</head>
+<body>
+
+<div class="hearts-bg" id="heartsBg"></div>
+
+<div class="container">
+  <header>
+    <h1>Причины 💌</h1>
+    <p class="subtitle">Почему я люблю тебя, Злата</p>
+  </header>
+
+  <div class="start-screen" id="startScreen">
+    <div class="big-question">
+      <span class="emoji">🤔</span>
+      Злата, ты уверена,<br>что хочешь это увидеть?
+    </div>
+    <button class="sure-btn" id="sureBtn">Ты уверена?</button>
+  </div>
+
+  <div class="footer">
+    <span class="big-heart">❤️</span>
+    <p style="margin-top:10px;">Сделано с любовью для Златы</p>
+  </div>
+</div>
+
+<!-- Затемнение + карты -->
+<div class="reasons-overlay" id="reasonsOverlay">
+  <div class="slide-progress">
+    <div class="slide-progress-bar" id="slideProgressBar"></div>
+  </div>
+  <div class="slide-counter" id="slideCounter">1 / 50</div>
+
+  <div class="card-wrap" id="cardWrap">
+    <div class="reason-card" id="reasonCard">
+      <div class="card-face card-front">
+        <div class="card-corner top-left">
+          <span class="corner-num" id="cornerNumTL">1</span>
+          <span class="corner-suit">♥</span>
+        </div>
+        <div class="card-corner bottom-right">
+          <span class="corner-num" id="cornerNumBR">1</span>
+          <span class="corner-suit">♥</span>
+        </div>
+        <div class="card-number-badge" id="cardNumberBadge">1</div>
+        <div class="card-text" id="cardText"></div>
+        <div class="card-hearts">💕 💖 💕</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="final-words" id="finalWords">
+    <p>Злата, это лишь 50 причин из бесконечного множества.</p>
+    <p>Каждый день я нахожу новую причину любить тебя ещё сильнее.</p>
+    <p>Спасибо, что ты есть в моей жизни.</p>
+    <div class="big-love">Я люблю тебя ❤️</div>
+  </div>
+</div>
+
+<nav class="nav-bar">
+  <a href="index.html">
+    <span class="nav-icon">📅</span>
+    Даты
+  </a>
+  <a href="gallery.html">
+    <span class="nav-icon">📸</span>
+    Фото
+  </a>
+  <a href="reasons.html">
+    <span class="nav-icon">💌</span>
+    Причины
+  </a>
+  <a href="game.html">
+    <span class="nav-icon">⭐</span>
+    Игра
+  </a>
+  <a href="lock.html">
+    <span class="nav-icon">🔒</span>
+    Замок
+  </a>
+</nav><script>
+// ============================================================
+// 🎯 50 ПРИЧИН
+// ============================================================
+const reasons = [
+  'За твою улыбку, от которой тает всё вокруг',
+  'За твои глаза, в которых я тону каждый раз',
+  'За твой голос, который я узнаю из тысячи',
+  'За твой смех, который делает мой день лучше',
+  'За то, как ты заботишься обо мне',
+  'За твою доброту ко всем вокруг',
+  'За твою искренность — ты никогда не притворяешься',
+  'За твою силу, которой ты сама не замечаешь',
+  'За то, как ты умеешь поддержать в трудную минуту',
+  'За твои объятия, в которых так тепло и надёжно',
+  'За твои глаза, когда ты смотришь на меня',
+  'За то, как ты морщишь нос, когда смеёшься',
+  'За твою заботу о мелочах',
+  'За то, как ты умеешь слушать',
+  'За твоё терпение ко мне',
+  'За твою нежность',
+  'За то, как ты радуешься мелочам',
+  'За твою любовь к жизни',
+  'За то, как ты выглядишь сонной утром',
+  'За твои тёплые руки',
+  'За то, как ты говоришь «я скучаю»',
+  'За твою честность',
+  'За то, что с тобой можно молчать и не чувствовать неловкости',
+  'За твою поддержку моих идей',
+  'За то, как ты веришь в меня',
+  'За твою улыбку, когда ты видишь меня',
+  'За то, как ты заботишься о своих близких',
+  'За твою любовь к животным',
+  'За то, как ты умеешь удивлять',
+  'За твоё чувство юмора',
+  'За то, как ты сердишься — это мило',
+  'За твою заботу, когда я болею',
+  'За то, как ты готовишь (даже если это просто чай)',
+  'За твои сообщения среди дня',
+  'За то, как ты смотришь на закат',
+  'За твою мечтательность',
+  'За то, как ты держишь меня за руку',
+  'За твою искреннюю радость за мои успехи',
+  'За то, как ты умеешь прощать',
+  'За твою мудрость',
+  'За то, как ты выглядишь в моей рубашке',
+  'За твои сонные «доброе утро»',
+  'За то, как ты волнуешься за меня',
+  'За твою любовь к путешествиям',
+  'За то, как ты умеешь создавать уют',
+  'За твою улыбку сквозь слёзы',
+  'За то, что ты всегда рядом',
+  'За твою веру в нас',
+  'За то, что ты — это ты',
+  'За то, что ты выбрала меня ❤️'
+];
+
+const startScreen = document.getElementById('startScreen');
+const reasonsOverlay = document.getElementById('reasonsOverlay');
+const sureBtn = document.getElementById('sureBtn');
+const reasonCard = document.getElementById('reasonCard');
+const cardText = document.getElementById('cardText');
+const cardNumberBadge = document.getElementById('cardNumberBadge');
+const cornerNumTL = document.getElementById('cornerNumTL');
+const cornerNumBR = document.getElementById('cornerNumBR');
+const slideCounter = document.getElementById('slideCounter');
+const slideProgressBar = document.getElementById('slideProgressBar');
+const cardWrap = document.getElementById('cardWrap');
+const finalWords = document.getElementById('finalWords');
+
+const SLIDE_DURATION = 3500;
+
+sureBtn.addEventListener('click', startSlideshow);
+
+function startSlideshow() {
+  startScreen.classList.add('hidden');
+  reasonsOverlay.classList.add('active');
+
+  let currentIndex = 0;
+
+  function showSlide() {
+    if (currentIndex >= reasons.length) {
+      cardWrap.style.display = 'none';
+      finalWords.classList.add('visible');
+      slideCounter.textContent = '❤️';
+      slideProgressBar.style.width = '100%';
+      return;
+    }
+
+    reasonCard.classList.remove('visible', 'exit');
+    cardNumberBadge.textContent = currentIndex + 1;
+    cornerNumTL.textContent = currentIndex + 1;
+    cornerNumBR.textContent = currentIndex + 1;
+    cardText.textContent = reasons[currentIndex];
+    slideCounter.textContent = `${currentIndex + 1} / ${reasons.length}`;
+    slideProgressBar.style.width = ((currentIndex + 1) / reasons.length) * 100 + '%';
+
+    setTimeout(() => {
+      reasonCard.classList.add('visible');
+    }, 50);
+
+    currentIndex++;
+
+    setTimeout(() => {
+      reasonCard.classList.remove('visible');
+      reasonCard.classList.add('exit');
+      setTimeout(showSlide, 600);
+    }, SLIDE_DURATION);
+  }
+
+  showSlide();
+}
+
+// Фоновые сердечки
+const heartsBg = document.getElementById('heartsBg');
+const hearts = ['❤️', '💕', '💖', '💗', '💝', '💓'];
+for (let i = 0; i < 15; i++) {
+  const h = document.createElement('div');
+  h.className = 'heart-float';
+  h.textContent = hearts[Math.floor(Math.random() * hearts.length)];
+  h.style.left = Math.random() * 100 + '%';
+  h.style.fontSize = (15 + Math.random() * 25) + 'px';
+  h.style.animationDuration = (10 + Math.random() * 12) + 's';
+  h.style.animationDelay = (Math.random() * 15) + 's';
+  heartsBg.appendChild(h);
+}
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+
+</body>
+</html>
